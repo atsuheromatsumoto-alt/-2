@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>フランス語単語帳</title>
+
+<style>
+body {
+  font-family: "Segoe UI", sans-serif;
+  background: linear-gradient(135deg, #0055A4, #EF4135);
+}
+
+.container {
+  max-width: 500px;
+  margin: 60px auto;
+  background: white;
+  padding: 30px;
+  border-radius: 16px;
+}
+
+input {
+  width: 45%;
+  padding: 10px;
+  margin: 5px;
+}
+
+button {
+  padding: 10px;
+  margin: 5px;
+  background: #0055A4;
+  color: white;
+  border: none;
+  border-radius: 8px;
+}
+
+#choices button {
+  display: block;
+  width: 100%;
+}
+
+#question {
+  font-size: 22px;
+  text-align: center;
+  margin: 20px;
+}
+
+#wrongList li {
+  background: #ffe5e5;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>🇫🇷 フランス語単語帳</h1>
+
+<input id="word" placeholder="フランス語">
+<input id="meaning" placeholder="日本語の意味">
+<button onclick="addWord()">追加</button>
+
+<ul id="list"></ul>
+
+<h2>クイズ</h2>
+<p id="question"></p>
+<div id="choices"></div>
+<p id="result"></p>
+
+<button onclick="showQuestion()">次の問題</button>
+<button onclick="startWrongQuiz()">ミス復習</button>
+
+<h3>間違えた単語</h3>
+<ul id="wrongList"></ul>
+
+<h3>統計</h3>
+<p>正答率: <span id="accuracy">0</span>%</p>
+<p>総問題数: <span id="total">0</span></p>
+
+</div>
+
+<script>
+let words = [];
+let currentWord = null;
+let wrongWords = [];
+let quizMode = "all";
+
+let total = 0;
+let correct = 0;
+let reviewQueue = [];
+
+// 🇫🇷 出題方向（ここが追加ポイント）
+let mode = "fr_to_jp"; // fr_to_jp / jp_to_fr
+
+window.onload = function () {
+  const saved = localStorage.getItem("frenchWords");
+  if (saved) {
+    words = JSON.parse(saved);
+    displayWords();
+  }
+  showQuestion();
+};
+
+function addWord() {
+  const word = document.getElementById("word").value;
+  const meaning = document.getElementById("meaning").value;
+
+  if (!word || !meaning) return;
+
+  words.push({ word, meaning, wrongCount: 0 });
+  saveData();
+  displayWords();
+
+  document.getElementById("word").value = "";
+  document.getElementById("meaning").value = "";
+}
+
+function displayWords() {
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+
+  words.forEach((item, i) => {
+    const li = document.createElement("li");
+    li.textContent = item.word + " : " + item.meaning;
+
+    const btn = document.createElement("button");
+    btn.textContent = "削除";
+    btn.onclick = () => {
+      words.splice(i, 1);
+      saveData();
+      displayWords();
+    };
+
+    li.appendChild(btn);
+    list.appendChild(li);
+  });
+}
+
+function saveData() {
+  localStorage.setItem("frenchWords", JSON.stringify(words));
+}
+
+function showQuestion() {
+  let source = words;
+
+  if (quizMode === "wrong" && wrongWords.length > 0) {
+    source = wrongWords;
+  }
+
+  if (reviewQueue.length > 0) {
+    currentWord = reviewQueue.shift();
+  } else {
+    if (source.length === 0) return;
+    currentWord = source[Math.floor(Math.random() * source.length)];
+  }
+
+  const q = (mode === "fr_to_jp") ? currentWord.word : currentWord.meaning;
+  document.getElementById("question").textContent = q;
+
+  showChoices();
+}
+
+function showChoices() {
+  const div = document.getElementById("choices");
+  div.innerHTML = "";
+
+  let correctAnswer = (mode === "fr_to_jp") ? currentWord.meaning : currentWord.word;
+  let choices = [correctAnswer];
+
+  while (choices.length < 4 && words.length > 1) {
+    let randWord = words[Math.floor(Math.random() * words.length)];
+    let rand = (mode === "fr_to_jp") ? randWord.meaning : randWord.word;
+
+    if (!choices.includes(rand)) choices.push(rand);
+  }
+
+  choices.sort(() => Math.random() - 0.5);
+
+  choices.forEach(c => {
+    const btn = document.createElement("button");
+    btn.textContent = c;
+    btn.onclick = () => checkAnswer(c);
+    div.appendChild(btn);
+  });
+}
+
+function checkAnswer(selected) {
+  total++;
+
+  const correctAnswer = (mode === "fr_to_jp") ? currentWord.meaning : currentWord.word;
+
+  if (selected === correctAnswer) {
+    correct++;
+    document.getElementById("result").textContent = "正解！";
+    document.getElementById("result").style.color = "green";
+  } else {
+    document.getElementById("result").textContent =
+      "不正解！正解は " + correctAnswer;
+    document.getElementById("result").style.color = "red";
+
+    currentWord.wrongCount++;
+    reviewQueue.push(currentWord);
+
+    if (!wrongWords.includes(currentWord)) {
+      wrongWords.push(currentWord);
+    }
+    displayWrongWords();
+  }
+
+  updateStats();
+}
+
+function displayWrongWords() {
+  const list = document.getElementById("wrongList");
+  list.innerHTML = "";
+
+  wrongWords.forEach(w => {
+    const li = document.createElement("li");
+    li.textContent = w.word + " : " + w.meaning;
+    list.appendChild(li);
+  });
+}
+
+function updateStats() {
+  document.getElementById("total").textContent = total;
+  const acc = total === 0 ? 0 : Math.round((correct / total) * 100);
+  document.getElementById("accuracy").textContent = acc;
+}
+
+function startWrongQuiz() {
+  quizMode = "wrong";
+  showQuestion();
+}
+</script>
+
+</body>
+</html>
